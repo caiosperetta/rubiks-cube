@@ -127,6 +127,19 @@ select.tb{appearance:none;padding-right:14px}
 
 <style>
 .side{display:grid;gap:16px}
+.hero .wrap,.top .wrap{max-width:1840px}
+@media(min-width:1280px){
+  .bench{grid-template-columns:210px minmax(0,1fr) minmax(0,1.15fr)}
+  .side{display:contents}
+  .bench .steps{order:1;grid-template-columns:minmax(0,1fr);position:sticky;top:84px;gap:6px}
+  .bench .st{min-height:0;padding:9px 12px}
+  .cubecol{order:2}
+  .card{order:3}
+  #stage{height:clamp(360px,56vh,640px)}
+}
+.card{container-type:inline-size}
+.card .body{display:grid;gap:16px;align-items:start}
+@container (min-width:620px){.card .body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 @media(max-width:520px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .st{position:relative;text-align:left;background:var(--white);border:1.5px solid var(--g200);border-radius:16px;padding:10px 12px;min-height:72px;display:grid;align-content:start;gap:2px;transition:border-color .12s var(--ez)}
@@ -637,9 +650,8 @@ function renderCard(){
       ${cur<7?'<button class="btn k" data-a="next">Próximo passo</button>':''}
     </div>
     <a class="yt" href="https://www.youtube.com/watch?v=${VIDS[cur]}&list=${PL.split('list=')[1]}" target="_blank" rel="noopener">Assistir a aula do passo ${cur+1} com o Renan Cerpe no YouTube</a>
-    <ol>${s.how.map(h=>`<li>${h}</li>`).join('')}</ol>
-    ${s.cases?`<div class="cases">${CASES.map(([n,d],i)=>`<button class="case" data-c="${i+1}"><b>Caso ${i+1} · ${n}</b>${d}</button>`).join('')}</div>`:''}
-    <div class="algs">${s.algs.map((a,i)=>`<div class="al"><h3>${a.n}</h3><span class="alg">${a.a}</span><button class="btn p" data-p="${i}">Fazer no cubo</button><p class="words">${words(a.a)}</p>${a.q?`<p class="when"><b>Quando:</b> ${a.q}</p>`:''}</div>`).join('')}</div>`;
+    <div class="body"><ol>${s.how.map(h=>`<li>${h}</li>`).join('')}</ol>
+    <div class="algs">${s.cases?`<div class="cases">${CASES.map(([n,d],i)=>`<button class="case" data-c="${i+1}"><b>Caso ${i+1} · ${n}</b>${d}</button>`).join('')}</div>`:''}${s.algs.map((a,i)=>`<div class="al"><h3>${a.n}</h3><span class="alg">${a.a}</span><button class="btn p" data-p="${i}">Fazer no cubo</button><p class="words">${words(a.a)}</p>${a.q?`<p class="when"><b>Quando:</b> ${a.q}</p>`:''}</div>`).join('')}</div></div>`;
 }
 $('card').addEventListener('click', e => {
   const p = e.target.closest('[data-p]'); if(p){ enqueue(L.parse(STEPS[cur].algs[+p.dataset.p].a), true, true); return; }
