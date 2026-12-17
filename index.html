@@ -99,7 +99,7 @@ select.tb{appearance:none;padding-right:14px}
     </div>
     <div class="bench" id="passos">
       <div class="cubecol">
-        <div class="view"><span id="hudStep">—</span><span>Amarelo em cima · <b>verde na frente</b> · arraste para girar</span></div>
+        <div class="view"><span id="hudStep">—</span><span>Amarelo em cima · <b id="frontName">verde na frente</b> · a face virada para você é a frente</span></div>
         <div id="stage"><div class="load" id="loading">Carregando o cubo 3D…</div></div>
         <div id="seq" aria-live="polite"></div>
         <div class="tools" id="meu-cubo">
@@ -281,7 +281,7 @@ select.tb{appearance:none;padding-right:14px}
       <a class="btn" href="#meu-cubo" id="ctaPaint">Começar a pintar</a>
     </div>
     <ol>
-      <li>Segure o seu cubo com o amarelo em cima e o verde na frente.</li>
+      <li>Segure o seu cubo com o amarelo em cima e o verde na frente. Na hora de pintar, mantenha o cubo da tela também com o verde virado para você.</li>
       <li>Toque em “Pintar como o meu” e depois em “Apagar tudo”.</li>
       <li>Escolha uma cor e toque nos adesivos. Arraste para ver os outros lados.</li>
       <li>Toque em “Em que passo estou?”.</li>
@@ -556,7 +556,7 @@ function init3D(){
   });
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = .12; controls.enablePan = false; controls.enableZoom = false;
-  controls.addEventListener('change', () => dirty = true);
+  controls.addEventListener('change', () => { dirty = true; updateView(); });
   const ro = new ResizeObserver(resize); ro.observe(stage); resize();
   const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if(visible) dirty = true; }); io.observe(stage);
   document.getElementById('loading').remove();
@@ -586,7 +586,21 @@ function resetState(){
   syncColors();
 }
 function setTo(alg){ resetState(); L.run(state, alg); state.cubies.forEach(place); clearSeq(); dirty = true; }
-function enqueue(moves, rec = true, show = true){
+// a frente é a face que está virada para quem olha (o amarelo segue em cima)
+const RING = ['F','R','B','L'], WHOLE = { R:['x',1], L:['x',-1], F:['z',1], B:['z',-1] };
+function viewFront(){ const p = camera ? camera.position : { x:0, z:1 }; return Math.abs(p.z) >= Math.abs(p.x) ? (p.z >= 0 ? 'F' : 'B') : (p.x >= 0 ? 'R' : 'L'); }
+function toWorld(m){
+  const k = RING.indexOf(viewFront()); if(k <= 0) return m;
+  const sh = f => RING[(RING.indexOf(f) + k) % 4];
+  if(RING.includes(m.f)) return { f: sh(m.f), a: m.a, t: m.t };
+  if(m.f === 'x'){ const [ax, s] = WHOLE[sh('R')]; return { f: ax, a: m.a === 2 ? 2 : m.a * s, t: m.t }; }
+  if(m.f === 'z'){ const [ax, s] = WHOLE[sh('F')]; return { f: ax, a: m.a === 2 ? 2 : m.a * s, t: m.t }; }
+  return m;
+}
+const CNAME = { G:'verde', B:'azul', O:'laranja', R:'vermelho', Y:'amarelo', W:'branco', X:'cinza' };
+function updateView(){ const el = $('frontName'); if(!el || !state.cubies[0].mesh) return; const f = viewFront(); const n = L.FACES[f]; const c = state.cubies.find(c => c.pos.join() === n.join()); el.textContent = CNAME[c.st[0].c] + ' na frente'; }
+function enqueue(moves, rec = true, show = true, view = false){
+  if(view) moves = moves.map(toWorld);
   if(show){ seqMoves = moves.map(m => m.t); seqI = -1; drawSeq(); }
   moves.forEach((m,i) => queue.push({ m, rec, idx: show ? i : -1 }));
 }
@@ -623,11 +637,11 @@ function clearSeq(){ seqMoves = []; seqI = -1; drawSeq(); }
 let cur = 0, here = null, painting = false, brush = 'W', bottom = false;
 const msg = t => $('msg').textContent = t;
 $('pad').innerHTML = ['R',"R'",'L',"L'",'U',"U'",'D',"D'",'F',"F'",'B',"B'"].map(m=>`<button class="mv" data-m="${m}">${m}</button>`).join('');
-$('pad').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if(b) enqueue(L.parse(b.dataset.m), true, false); });
+$('pad').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if(b) enqueue(L.parse(b.dataset.m), true, false, true); });
 addEventListener('keydown', e => {
   if(e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
   const k = e.key.toUpperCase(); if(!'RLUDFB'.includes(k)) return;
-  enqueue(L.parse(k + (e.shiftKey ? "'" : '')), true, false);
+  enqueue(L.parse(k + (e.shiftKey ? "'" : '')), true, false, true);
 });
 $('undo').onclick = () => { const m = history.pop(); if(m) enqueue(L.invert([m]), false, false); };
 $('scr').onclick = () => { resetState(); enqueue(L.parse(L.scramble()), false, true); here = null; renderSteps(); msg('Embaralhado. Comece pelo passo 1.'); };
@@ -654,7 +668,7 @@ function renderCard(){
     <div class="algs">${s.cases?`<div class="cases">${CASES.map(([n,d],i)=>`<button class="case" data-c="${i+1}"><b>Caso ${i+1} · ${n}</b>${d}</button>`).join('')}</div>`:''}${s.algs.map((a,i)=>`<div class="al"><h3>${a.n}</h3><span class="alg">${a.a}</span><button class="btn p" data-p="${i}">Fazer no cubo</button><p class="words">${words(a.a)}</p>${a.q?`<p class="when"><b>Quando:</b> ${a.q}</p>`:''}</div>`).join('')}</div></div>`;
 }
 $('card').addEventListener('click', e => {
-  const p = e.target.closest('[data-p]'); if(p){ enqueue(L.parse(STEPS[cur].algs[+p.dataset.p].a), true, true); return; }
+  const p = e.target.closest('[data-p]'); if(p){ enqueue(L.parse(STEPS[cur].algs[+p.dataset.p].a), true, true, true); return; }
   const c = e.target.closest('[data-c]'); if(c){ const n = +c.dataset.c; setTo(L.genFor(6, n)); here = null; renderSteps(); save(); msg(`Caso ${n}: ${CASES[n-1][0]}. Assim se segura o cubo antes da fórmula.`); return; }
   const a = e.target.closest('[data-a]'); if(!a) return;
   if(a.dataset.a === 'start') showExample(cur);
